@@ -3050,6 +3050,19 @@ body:has(#appPage .app-content:not(.hidden)) {
   background:linear-gradient(145deg,#1d6235,#124526);
   box-shadow:0 8px 19px rgba(22,75,37,.19),inset 0 1px rgba(255,255,255,.13);
 }
+.exchange-incoming-panel {
+  margin:18px 0 22px; padding:16px; border:1px solid rgba(197,164,76,.58); border-radius:16px;
+  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(235,246,229,.96)); color:#24442d;
+  box-shadow:0 8px 20px rgba(18,61,29,.16),inset 0 1px #fff;
+}
+.exchange-incoming-panel h3 { margin:0 0 8px; color:#205a32; font-size:17px; }
+.exchange-incoming-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; }
+.exchange-incoming-offer { display:grid; gap:9px; padding:12px; border:1px solid rgba(54,129,67,.35); border-radius:12px; background:rgba(255,255,255,.82); }
+.exchange-incoming-offer p { margin:0; color:#31523a; font-size:13px; line-height:1.45; }
+.exchange-incoming-cards { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.exchange-incoming-card { padding:5px 8px; border:1px solid currentColor; border-radius:8px; background:#fff; font-size:12px; font-weight:850; }
+.exchange-incoming-arrow { color:#a47b15; font-weight:900; }
+.exchange-incoming-offer .exchange-trade-button { justify-self:start; margin-top:0; }
 .exchange-page .exchange-missing-panel h3, .exchange-page .exchange-ads-heading { color:#236238; }
 .exchange-page .exchange-status { padding:9px 12px; border-left:3px solid #6d9f5a; border-radius:0 9px 9px 0; background:rgba(255,255,255,.53); }
 .exchange-ad {
@@ -4366,6 +4379,11 @@ body:has(#appPage .app-content:not(.hidden)):not(:has(#archivesPage:not(.hidden)
         <button id="exchangeBackButton" class="admin-back" type="button">← Retour à l’accueil</button>
         <h2 id="exchangeTitle">🤝 Échanges entre joueurs</h2>
         <p class="exchange-intro">Retrouve les cartes qui te manquent et consulte les petites annonces des joueurs. Les cartes mystiques ne sont pas échangeables pour le moment.</p>
+        <section class="exchange-incoming-panel" aria-labelledby="exchangeIncomingTitle">
+            <h3 id="exchangeIncomingTitle">📨 Propositions reçues</h3>
+            <p id="exchangeIncomingOffersStatus" class="exchange-status" role="status" aria-live="polite">Chargement des propositions…</p>
+            <div id="exchangeIncomingOffersList" class="exchange-incoming-list" aria-live="polite"></div>
+        </section>
         <div class="exchange-missing-panel">
             <h3>Numéros qu’il te manque</h3>
             <ul id="exchangeMissingNumbers" class="exchange-missing-list" aria-label="Numéros de cartes manquantes"></ul>
@@ -5326,6 +5344,8 @@ const exchangeComposeStatus = document.getElementById("exchangeComposeStatus");
 const exchangeComposeCancel = document.getElementById("exchangeComposeCancel");
 const exchangeComposeSubmit = document.getElementById("exchangeComposeSubmit");
 const exchangeOfferModal = document.getElementById("exchangeOfferModal");
+const exchangeIncomingOffersStatus = document.getElementById("exchangeIncomingOffersStatus");
+const exchangeIncomingOffersList = document.getElementById("exchangeIncomingOffersList");
 const exchangeOfferMessage = document.getElementById("exchangeOfferMessage");
 const exchangeOfferDetails = document.getElementById("exchangeOfferDetails");
 const exchangeOfferStatus = document.getElementById("exchangeOfferStatus");
@@ -5608,12 +5628,44 @@ exchangeSuccessClose.addEventListener("click", async () => {
     } finally { exchangeSuccessNoticeActionBusy = false; exchangeSuccessClose.disabled = false; }
 });
 
+function renderExchangeIncomingOffers() {
+    if (!exchangeIncomingOffersList || !exchangeIncomingOffersStatus) return;
+    exchangeIncomingOffersList.replaceChildren();
+    const offers = pendingExchangeOffers.slice().sort((a, b) => timestampToMilliseconds(b.createdAt) - timestampToMilliseconds(a.createdAt));
+    if (!offers.length) {
+        exchangeIncomingOffersStatus.textContent = "Aucune proposition en attente pour le moment.";
+        return;
+    }
+    exchangeIncomingOffersStatus.textContent = offers.length + " proposition" + (offers.length > 1 ? "s" : "") + " en attente de ta réponse.";
+    offers.forEach((offer) => {
+        const article = document.createElement("article"); article.className = "exchange-incoming-offer";
+        const title = document.createElement("strong"); title.textContent = "🤝 " + (offer.senderPseudo || "Un joueur") + " te propose un échange";
+        const details = document.createElement("p");
+        details.textContent = "Il propose Saison " + (Number(offer.offeredSeason) || 1) + " · n° " + (Number(offer.offeredNumber) || "?") + " (" + exchangeRarityLabel(offer.offeredRarity) + ") contre ta carte Saison " + (Number(offer.requestedSeason) || 1) + " · n° " + (Number(offer.requestedNumber) || "?") + " (" + exchangeRarityLabel(offer.requestedRarity) + ").";
+        const cards = document.createElement("div"); cards.className = "exchange-incoming-cards";
+        [
+            { season: offer.offeredSeason, number: offer.offeredNumber, rarity: offer.offeredRarity },
+            { season: offer.requestedSeason, number: offer.requestedNumber, rarity: offer.requestedRarity },
+        ].forEach((card, index) => {
+            if (index) { const arrow = document.createElement("span"); arrow.className = "exchange-incoming-arrow"; arrow.textContent = "⇄"; cards.append(arrow); }
+            const label = document.createElement("span");
+            label.className = "exchange-incoming-card " + (card.rarity === "rare" ? "exchange-rarity-rare" : card.rarity === "legendaire" ? "exchange-rarity-legendary" : "exchange-rarity-common");
+            label.textContent = "S" + (Number(card.season) || 1) + " · n°" + (Number(card.number) || "?") + " · " + exchangeRarityLabel(card.rarity);
+            cards.append(label);
+        });
+        const button = document.createElement("button"); button.type = "button"; button.className = "exchange-trade-button"; button.textContent = "Voir et traiter";
+        button.addEventListener("click", () => tryShowPendingExchangeOffer(offer));
+        article.append(title, details, cards, button); exchangeIncomingOffersList.append(article);
+    });
+}
+
 async function loadPendingExchangeOffers() {
     if (!auth.currentUser || isPlayerPreview || exchangeOfferPollInFlight) return;
     exchangeOfferPollInFlight = true;
     try {
         const response = await callGetPendingExchangeOffers();
         pendingExchangeOffers = Array.isArray(response.data?.offers) ? response.data.offers : [];
+        renderExchangeIncomingOffers();
         renderNotificationCenter();
         if (activeExchangeOffer && pendingExchangeOffers.some((offer) => offer.id === activeExchangeOffer.id)) return;
         if (activeExchangeOffer) {
@@ -7440,6 +7492,7 @@ async function showExchangePage(expandPlayerId = "") {
     exchangeAdsList.replaceChildren();
     exchangeAdsStatus.textContent = "Chargement des annonces…";
     try {
+        await loadPendingExchangeOffers();
         const response = (await callGetExchangeBoard()).data || {};
         const missingCards = Array.isArray(response.missingCards) ? response.missingCards : [];
         missingCards.forEach((card) => {
