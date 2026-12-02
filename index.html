@@ -7760,7 +7760,7 @@ document.getElementById("bureauCBHomeButton").addEventListener("click", () => {
     window.location.href = "./bureau-cb/";
 });
 document.querySelectorAll("[data-service-type]").forEach((button) => button.addEventListener("click", () => {
-    if (button.dataset.serviceType === "external") { renderPamState(); setServiceView("external"); return; }
+    if (button.dataset.serviceType === "external") { void openPamServiceView(); return; }
     renderServiceMissions(button.dataset.serviceType); setServiceView("missions");
 }));
 document.getElementById("serviceMissionsBack").addEventListener("click", () => setServiceView("home"));
@@ -13135,12 +13135,26 @@ function renderPamState() {
         : "Aucune carte Cassos n’est encore disponible.";
     document.getElementById("serviceActivePamChance").textContent = pamPercentText(state.chancePercent);
     const complete = cardsTotal > 0 && cardsRemaining <= 0;
-    document.getElementById("servicePamStartButton").disabled = cardsTotal === 0 || complete;
-    document.getElementById("servicePamStartButton").textContent = cardsTotal === 0 ? "Aucune carte disponible" : complete ? "Collection Cassos complète" : "🚨 Lancer PAM · 4 h";
-    document.getElementById("servicePamBribeOpenButton").disabled = cardsTotal === 0 || complete || Number(state.maxAdditionalTokens) <= 0;
-    document.getElementById("serviceActivePamBribeOpenButton").disabled = cardsTotal === 0 || complete || Number(state.maxAdditionalTokens) <= 0;
+    document.getElementById("servicePamStartButton").disabled = complete;
+    document.getElementById("servicePamStartButton").textContent = complete ? "Collection Cassos complète" : "🚨 Lancer PAM · 4 h";
+    document.getElementById("servicePamBribeOpenButton").disabled = complete || Number(state.maxAdditionalTokens) <= 0;
+    document.getElementById("serviceActivePamBribeOpenButton").disabled = complete || Number(state.maxAdditionalTokens) <= 0;
     if (serviceActiveMission?.pamMission) document.getElementById("serviceActiveReward").textContent = `1 carte Cassos aléatoire · probabilité actuelle ${pamPercentText(state.chancePercent)}`;
     updatePamBribePreview();
+}
+
+async function openPamServiceView() {
+    setServiceView("external");
+    serviceStatus.textContent = "Actualisation des paramètres PAM…";
+    try {
+        const response = await callGetServiceMissions();
+        if (response.data?.pam) servicePamState = response.data.pam;
+        renderPamState();
+        serviceStatus.textContent = "";
+    } catch (error) {
+        renderPamState();
+        serviceStatus.textContent = error.message || "Les paramètres PAM n’ont pas pu être actualisés.";
+    }
 }
 
 function openPamBribeModal() {
