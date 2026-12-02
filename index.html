@@ -4474,7 +4474,7 @@ body:has(#appPage .app-content:not(.hidden)):not(:has(#archivesPage:not(.hidden)
             </div>
         </div>
         <div id="serviceMissionConfirm" class="service-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="serviceConfirmTitle"><div class="service-confirm-window"><div id="serviceConfirmTitle" class="service-confirm-title">Confirmer la mission</div><div id="serviceConfirmDetails" class="service-confirm-body"></div><div class="service-confirm-actions"><button id="serviceConfirmCancel" class="service-button" type="button">Annuler</button><button id="serviceConfirmStart" class="service-button" type="button">Démarrer</button></div></div></div>
-        <div id="servicePamBribeModal" class="service-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="servicePamBribeTitle"><div class="service-confirm-window"><div id="servicePamBribeTitle" class="service-confirm-title">Pot de vin · PAM</div><div class="service-confirm-body">Verse des jetons classiques pour augmenter durablement ta chance de trouver une carte Cassos.</div><div class="service-pam-modal-fields"><label for="servicePamBribeAmount">Nombre de jetons à verser</label><input id="servicePamBribeAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex. 10"><span>Chance après versement : <strong id="servicePamBribePreview">1,0 %</strong></span><span id="servicePamBribeLimit"></span><span id="servicePamBribeStatus" role="status" aria-live="polite"></span></div><div class="service-confirm-actions"><button id="servicePamBribeCancel" class="service-button" type="button">Annuler</button><button id="servicePamBribeConfirm" class="service-button" type="button">Verser les jetons</button></div></div></div>
+        <div id="servicePamBribeModal" class="service-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="servicePamBribeTitle"><div class="service-confirm-window"><div id="servicePamBribeTitle" class="service-confirm-title">Pot de vin · PAM</div><div class="service-confirm-body">Choisis le nombre de jetons classiques à verser. Tu ne peux pas dépasser ton solde disponible.</div><div class="service-pam-modal-fields"><label for="servicePamBribeAmount">Jetons à verser (maximum disponible affiché ci-dessous)</label><input id="servicePamBribeAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Saisis un nombre entier"><span>Chance après versement : <strong id="servicePamBribePreview">1,0 %</strong></span><span id="servicePamBribeLimit"></span><span id="servicePamBribeStatus" role="status" aria-live="polite"></span></div><div class="service-confirm-actions"><button id="servicePamBribeCancel" class="service-button" type="button">Annuler</button><button id="servicePamBribeConfirm" class="service-button" type="button">Verser les jetons</button></div></div></div>
     </section>
 
     <section id="premiumPage" class="premium-page hidden" aria-labelledby="premiumPageTitle">
@@ -6301,7 +6301,7 @@ let serviceCollectiveActiveTasks = [];
 let serviceCollectiveRefreshTimer = null;
 let selectedServiceMissionId = "";
 let serviceActiveMission = null;
-let servicePamState = { tokensInvested: 0, chancePercent: 1, maxAdditionalTokens: 740, cardsRemaining: 0, cardsTotal: 0 };
+let servicePamState = { tokensInvested: 0, chancePercent: 1, tokensAvailable: 0, maxAdditionalTokens: 740, cardsRemaining: 0, cardsTotal: 0 };
 let servicePamPaymentPending = false;
 let serviceCountdownInterval = null;
 let adminServiceMissions = [];
@@ -13147,7 +13147,9 @@ function openPamBribeModal() {
     renderPamState();
     const modal = document.getElementById("servicePamBribeModal");
     const limit = document.getElementById("servicePamBribeLimit");
-    limit.textContent = `Taux actuel : ${pamPercentText(servicePamState.chancePercent)} · encore ${Number(servicePamState.maxAdditionalTokens) || 0} jetons maximum jusqu’à 75 %. Solde : ${document.getElementById("playerTokens").textContent.trim()} jetons.`;
+    updatePamBribePreview();
+    const maxSpend = Math.min(Number(servicePamState.maxAdditionalTokens) || 0, Number(servicePamState.tokensAvailable) || 0);
+    limit.textContent = `Solde disponible : ${Number(servicePamState.tokensAvailable) || 0} jeton(s). Tu peux en verser jusqu’à ${maxSpend} (limite du taux : ${Number(servicePamState.maxAdditionalTokens) || 0}).`;
     document.getElementById("servicePamBribeStatus").textContent = "";
     document.getElementById("servicePamBribeAmount").value = "";
     modal.classList.remove("hidden");
@@ -13161,7 +13163,9 @@ function updatePamBribePreview() {
     const state = servicePamState || {};
     const preview = Math.min(75, (Number(state.chancePercent) || 1) + amount / 10);
     document.getElementById("servicePamBribePreview").textContent = pamPercentText(preview);
-    const balance = Number(String(document.getElementById("playerTokens")?.textContent || "0").replace(/\D/g, "")) || 0;
+    const balance = Number.isFinite(Number(state.tokensAvailable))
+        ? Math.max(0, Number(state.tokensAvailable))
+        : Number(String(document.getElementById("playerTokens")?.textContent || "0").replace(/\D/g, "")) || 0;
     const max = Math.min(Number(state.maxAdditionalTokens) || 0, balance);
     const button = document.getElementById("servicePamBribeConfirm");
     button.disabled = servicePamPaymentPending || amount < 1 || amount > max;
@@ -13180,7 +13184,7 @@ async function submitPamBribe() {
     try {
         const response = await callPayPamBribe({ tokens: amount });
         const data = response.data || {};
-        servicePamState = { ...servicePamState, tokensInvested: Number(data.tokensInvested) || 0, chancePercent: Number(data.chancePercent) || 1,
+        servicePamState = { ...servicePamState, tokensInvested: Number(data.tokensInvested) || 0, chancePercent: Number(data.chancePercent) || 1, tokensAvailable: Number(data.tokens) || 0,
             maxAdditionalTokens: Number(data.maxAdditionalTokens) || 0, cardsRemaining: Number(data.cardsRemaining) || 0 };
         const tokenDisplay = document.getElementById("playerTokens");
         if (tokenDisplay && Number.isFinite(Number(data.tokens))) tokenDisplay.textContent = Number(data.tokens).toLocaleString("fr-FR");
