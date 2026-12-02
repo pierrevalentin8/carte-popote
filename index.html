@@ -13132,13 +13132,14 @@ function renderPamState() {
     const cardsRemaining = Number(state.cardsRemaining) || 0;
     document.getElementById("servicePamCardStatus").textContent = cardsTotal
         ? `Cartes Cassos restantes : ${cardsRemaining} / ${cardsTotal}`
-        : "Aucune carte Cassos n’est encore disponible.";
+        : "Aucune carte Cassos distribuable n’est enregistrée dans le catalogue.";
     document.getElementById("serviceActivePamChance").textContent = pamPercentText(state.chancePercent);
     const complete = cardsTotal > 0 && cardsRemaining <= 0;
-    document.getElementById("servicePamStartButton").disabled = complete;
-    document.getElementById("servicePamStartButton").textContent = complete ? "Collection Cassos complète" : "🚨 Lancer PAM · 4 h";
-    document.getElementById("servicePamBribeOpenButton").disabled = complete || Number(state.maxAdditionalTokens) <= 0;
-    document.getElementById("serviceActivePamBribeOpenButton").disabled = complete || Number(state.maxAdditionalTokens) <= 0;
+    const catalogEmpty = cardsTotal === 0;
+    document.getElementById("servicePamStartButton").disabled = catalogEmpty || complete;
+    document.getElementById("servicePamStartButton").textContent = catalogEmpty ? "Aucune carte au catalogue" : complete ? "Collection Cassos complète" : "🚨 Lancer PAM · 4 h";
+    document.getElementById("servicePamBribeOpenButton").disabled = catalogEmpty || complete || Number(state.maxAdditionalTokens) <= 0;
+    document.getElementById("serviceActivePamBribeOpenButton").disabled = catalogEmpty || complete || Number(state.maxAdditionalTokens) <= 0;
     if (serviceActiveMission?.pamMission) document.getElementById("serviceActiveReward").textContent = `1 carte Cassos aléatoire · probabilité actuelle ${pamPercentText(state.chancePercent)}`;
     updatePamBribePreview();
 }
